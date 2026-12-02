@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ORBYNTIA – by Chirag Jangid</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Hind:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--saf:#ff8a1f;--mar:#ffc233;--cream:#fff3d6}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#2a0f1e;font-family:'Hind',sans-serif;color:var(--cream)}
+canvas{display:block}
+#intro{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:14px;text-align:center;padding-bottom:9vh;background:linear-gradient(#2a0f1e99,#2a0f1e00 35%,#2a0f1e00 55%,#2a0f1ecc);transition:opacity 1.2s}
+#intro.go{opacity:0;pointer-events:none}
+#intro h1{font-family:'Rozha One',serif;font-size:clamp(46px,11vw,120px);letter-spacing:.14em;color:var(--mar);text-shadow:0 4px 0 #7a1f3d,0 0 40px #ff8a1fcc}
+#intro p{max-width:520px;padding:0 20px;line-height:1.5;text-shadow:0 1px 6px #000}
+#start{font:600 18px 'Hind';padding:14px 40px;border:2px solid var(--mar);background:var(--saf);color:#3a0d20;border-radius:40px;cursor:pointer;transition:.2s}
+#start:hover{background:var(--mar);transform:scale(1.06)}
+#hud{position:fixed;left:16px;top:14px;z-index:5;font-size:14px;line-height:1.6;opacity:0;transition:opacity 1s;pointer-events:none;text-shadow:0 1px 5px #000}
+#hud b{font-family:'Rozha One';font-size:24px;color:var(--mar);letter-spacing:.1em}
+#hud.on,#mini.on,#plb.on{opacity:1}
+#mini{position:fixed;right:14px;top:14px;z-index:5;width:150px;height:150px;border-radius:50%;border:3px solid var(--mar);opacity:0;transition:opacity 1s;background:#5a1230aa}
+#plb{position:fixed;left:16px;top:92px;z-index:8;opacity:0;font:600 14px Hind;padding:8px 16px;border-radius:20px;border:2px solid var(--mar);background:#5a1230dd;color:var(--mar);cursor:pointer}
+#list{position:fixed;left:16px;top:132px;z-index:8;width:min(300px,80vw);max-height:62vh;overflow:auto;background:#2a0f1eee;border:2px solid var(--mar);border-radius:14px;padding:8px;display:none}
+#list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #ffc23333;color:var(--cream);padding:8px;font:15px Hind;cursor:pointer}
+#list button:hover{background:#ff8a1f44}#list button.v::after{content:' ✓';color:#7fe3a0}
+#prompt{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:6;padding:10px 22px;border-radius:30px;background:#5a1230ee;border:2px solid var(--mar);font-size:16px;cursor:pointer;display:none}
+#panel{position:fixed;right:20px;top:58%;transform:translate(120%,-50%);z-index:6;width:min(390px,88vw);padding:22px 24px;border-radius:18px;background:linear-gradient(160deg,#5a1230f2,#2a0f1ef2);border:2px solid var(--mar);box-shadow:0 10px 40px #0008;transition:transform .5s cubic-bezier(.2,.9,.3,1.2)}
+#panel.show{transform:translate(0,-50%)}
+#panel h2{font-family:'Rozha One';font-size:28px;color:var(--mar);margin-bottom:2px}
+#panel small{display:block;color:#ffb36b;margin-bottom:10px}#panel p{line-height:1.55;font-size:15px}
+#foot{position:fixed;left:0;right:0;bottom:8px;text-align:center;font-size:12px;opacity:.7;z-index:4;pointer-events:none;text-shadow:0 1px 4px #000}
+.pad{position:fixed;bottom:34px;z-index:7;display:none;gap:10px}
+.pad button{width:64px;height:64px;border-radius:50%;border:2px solid var(--mar);background:#5a1230cc;color:var(--mar);font-size:24px;touch-action:none}
+@media(pointer:coarse){.pad{display:flex}}
+</style></head><body>
+<div id="intro"><h1>ORBYNTIA</h1>
+<p>Namaste! Enter the gateway and drive freely across an open-world Rajasthan: forts, palaces, lakes, the Thar desert and sweet stalls. Stop at any place to learn about it.</p>
+<button id="start" disabled>Loading…</button></div>
+<div id="hud"><b>ORBYNTIA</b><br>W A S D / arrows drive · Shift boost · E info · R reset · M mute<br>Visited <span id="vis">0</span>/<span id="tot">0</span> · <span id="kmh">0</span> km/h</div>
+<canvas id="mini" width="300" height="300"></canvas>
+<button id="plb">📍 Places</button><div id="list"></div>
+<div id="prompt"></div><div id="panel"></div>
+<div id="foot">© ORBYNTIA – Designed &amp; built by Chirag Jangid. Original code &amp; shapes.</div>
+<div class="pad" style="left:18px"><button data-k="a">◀</button><button data-k="d">▶</button></div>
+<div class="pad" style="right:18px"><button data-k="w">▲</button><button data-k="s">▼</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(R.domElement);
+const S=new THREE.Scene(),FOG=0xf0b27a;S.fog=new THREE.Fog(FOG,150,1700);
+const C=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,3200);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()});
+const sunDir=V(.5,.55,-.7).normalize();
+S.add(new THREE.Mesh(new THREE.SphereGeometry(2800,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 p;void main(){float h=clamp(normalize(p).y,0.,1.);vec3 a=vec3(1.,.74,.5),b=vec3(.98,.55,.4),c=vec3(.22,.4,.72);vec3 col=mix(a,b,smoothstep(0.,.18,h));col=mix(col,c,smoothstep(.15,.8,h));gl_FragColor=vec4(col,1.);}'})));
+function tex(size,fn){const c=document.createElement('canvas');c.width=c.height=size;fn(c.getContext('2d'),size);return new THREE.CanvasTexture(c)}
+const glow=tex(128,(g,s)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,s,s)});
+const sunS=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:0xfff0b0,fog:false,depthWrite:false}));sunS.position.copy(sunDir).multiplyScalar(2400);sunS.scale.set(1100,1100,1);S.add(sunS);
+for(let i=0;i<26;i++){const c=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:0xfff2e0,opacity:.5,fog:false,depthWrite:false,transparent:true}));
+ const a=i*2.4,d=700+(i%6)*220;c.position.set(Math.cos(a)*d,260+(i%4)*60,Math.sin(a)*d);c.scale.set(420,110,1);S.add(c)}
+S.add(new THREE.HemisphereLight(0xffe4c0,0x9a5a38,.75));
+const sun=new THREE.DirectionalLight(0xfff0cc,1.9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:420});sun.shadow.bias=-.0004;S.add(sun,sun.target);
+const M=(c,r=.85,m=0,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:e});
+const mesh=(g,m,x=0,y=0,z=0,p,sh=true)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=true;(p||S).add(o);return o};
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const GOLD=0xffc233,WH=0xfff3d6;
+const box=(g,w,h,d,c,x,y,z,r=.8,m=0)=>mesh(new THREE.BoxGeometry(w,h,d),M(c,r,m),x,y,z,g);
+const cyl=(g,a,b,h,c,x,y,z,sg=14,r=.8,m=0)=>mesh(new THREE.CylinderGeometry(a,b,h,sg),M(c,r,m),x,y,z,g);
+const dome=(g,rad,c,x,y,z,r=.45,m=0)=>mesh(new THREE.SphereGeometry(rad,18,10,0,6.3,0,1.7),M(c,r,m),x,y,z,g);
+const spire=(g,x,y,z,h=2.5,c=GOLD)=>mesh(new THREE.ConeGeometry(.35,h,6),M(c,.3,.8),x,y,z,g);
+const chhatri=(g,x,y,z,c=WH,s=1)=>{[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>cyl(g,.18*s,.18*s,2*s,c,x+a*s,y+s,z+b*s,6));dome(g,1.5*s,c,x,y+2*s,z);spire(g,x,y+3.6*s,z,1.4*s)};
+const waterM=new THREE.MeshStandardMaterial({color:0x1b8f94,roughness:.1,metalness:.5,transparent:true,opacity:.9});
+const water=(g,r,x,z)=>{const w=mesh(new THREE.CircleGeometry(r,40),waterM,x,.09,z,g,false);w.rotation.x=-Math.PI/2;return w};
+
+// ---- terrain ----
+const sand=tex(512,(g,s)=>{g.fillStyle='#d9a866';g.fillRect(0,0,s,s);for(let i=0;i<30000;i++){g.fillStyle=`rgba(${Math.random()>.5?'255,230,180':'120,70,30'},${Math.random()*.25})`;g.fillRect(Math.random()*s,Math.random()*s,2,2)}});
+sand.wrapS=sand.wrapT=THREE.RepeatWrapping;sand.repeat.set(320,320);sand.anisotropy=8;sand.encoding=THREE.sRGBEncoding;
+const ground=mesh(new THREE.CircleGeometry(2100,64),new THREE.MeshStandardMaterial({map:sand,roughness:1}),0,0,0,null,false);ground.rotation.x=-Math.PI/2;
+for(let i=0;i<60;i++){const a=i/60*6.283,d=1750+rnd()*60,s=80+rnd()*80;const dn=mesh(new THREE.SphereGeometry(s,12,8),M(0xd29a58,1),Math.cos(a)*d,-s*.55,Math.sin(a)*d,null,false);dn.scale.set(2,.6,1.3);dn.rotation.y=-a}
+for(let i=0;i<48;i++){const a=i/48*6.283+rnd()*.1,d=1950+rnd()*80,h=120+rnd()*200;mesh(new THREE.ConeGeometry(130+rnd()*100,h,6),new THREE.MeshStandardMaterial({color:0x9b5a3c,roughness:1,flatShading:true}),Math.cos(a)*d,h/2-6,Math.sin(a)*d,null,false)}
+const rangoli=tex(1024,(g)=>{g.translate(512,512);const cols=['#ff8a1f','#e8336d','#ffc233','#0f7a6b','#fff3d6','#7a1f3d'];g.fillStyle='#e9c387';g.beginPath();g.arc(0,0,512,0,7);g.fill();
+ for(let r=0;r<6;r++){const n=8+r*4,rad=470-r*75;for(let i=0;i<n;i++){g.save();g.rotate(i/n*6.283);g.fillStyle=cols[r];g.beginPath();g.ellipse(0,-rad+35,24-r*2,52-r*5,0,0,7);g.fill();g.fillStyle=cols[(r+3)%6];g.beginPath();g.arc(0,-rad-22,7,0,7);g.fill();g.restore()}}
+ g.fillStyle='#7a1f3d';g.beginPath();g.arc(0,0,40,0,7);g.fill();g.fillStyle='#ffc233';g.beginPath();g.arc(0,0,22,0,7);g.fill()});rangoli.encoding=THREE.sRGBEncoding;
+const rg=new THREE.Mesh(new THREE.CircleGeometry(34,64),new THREE.MeshStandardMaterial({map:rangoli,roughness:1,transparent:true}));rg.rotation.x=-Math.PI/2;rg.position.set(0,.05,40);rg.receiveShadow=true;S.add(rg);
+const roads=[];let ry=.03;
+function road(x1,z1,x2,z2,w=9){roads.push([x1,z1,x2,z2]);const dx=x2-x1,dz=z2-z1,l=Math.hypot(dx,dz);const r=new THREE.Mesh(new THREE.PlaneGeometry(w,l),new THREE.MeshStandardMaterial({color:0x4a4540,roughness:.95}));
+ r.rotation.order='YXZ';r.rotation.x=-Math.PI/2;r.rotation.y=Math.atan2(dx,dz);r.position.set((x1+x2)/2,ry+=.001,(z1+z2)/2);r.receiveShadow=true;S.add(r)}
+function dseg(px,pz,x1,z1,x2,z2){const dx=x2-x1,dz=z2-z1;let t=((px-x1)*dx+(pz-z1)*dz)/(dx*dx+dz*dz);t=Math.max(0,Math.min(1,t));return Math.hypot(px-x1-t*dx,pz-z1-t*dz)}
+
+// ---- tuk-tuk ----
+const car=new THREE.Group();S.add(car);
+mesh(new THREE.BoxGeometry(1.9,.9,3),M(0x1c8f4a,.35,.3),0,.85,0,car);mesh(new THREE.BoxGeometry(1.5,.6,1.3),M(0xffc233,.4,.3),0,.7,1.6,car);
+mesh(new THREE.BoxGeometry(1.9,.08,2.5),M(0x151515,.9),0,2.2,-.2,car);
+[[-.9,-1.3],[.9,-1.3],[-.9,.5],[.9,.5]].forEach(([x,z])=>mesh(new THREE.BoxGeometry(.07,1.3,.07),M(0x222222,.4,.8),x,1.55,z,car));
+mesh(new THREE.BoxGeometry(1.7,.8,.4),M(0xe8336d,.8),0,1.3,-1.3,car);mesh(new THREE.BoxGeometry(1.7,.15,.9),M(0x7a1f3d,.9),0,1.1,-.2,car);
+const wheels=[[0,.4,2.1],[-1,.42,-1],[1,.42,-1]].map(([x,y,z])=>{const w=new THREE.Group();w.position.set(x,y,z);car.add(w);
+ mesh(new THREE.CylinderGeometry(.45,.45,.34,18),M(0x101010,.95),0,0,0,w).rotation.z=Math.PI/2;mesh(new THREE.CylinderGeometry(.2,.2,.38,10),M(GOLD,.3,.8),0,0,0,w).rotation.z=Math.PI/2;return w});
+mesh(new THREE.SphereGeometry(.2,12,8),M(0xffffcc,.2,0,0xffee88),0,1.15,2.2,car);
+const spot=new THREE.SpotLight(0xfff0c0,1.4,45,.55,.6);spot.position.set(0,1.2,2.2);spot.target.position.set(0,0,14);car.add(spot,spot.target);
+let heading=0,speed=0;
+
+// ---- builders ----
+const obs=[],lakes=[],turbines=[];
+function label(text,x,y,z,w=10,col='#ffc233'){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+ g.fillStyle='#5a1230';g.strokeStyle=col;g.lineWidth=8;g.beginPath();g.roundRect(6,6,500,116,40);g.fill();g.stroke();
+ g.fillStyle=col;let fs=54;g.textAlign='center';g.textBaseline='middle';do{g.font=fs+'px "Rozha One",serif';fs-=3}while(g.measureText(text).width>450);g.fillText(text,256,68);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),fog:false}));s.position.set(x,y,z);s.scale.set(w,w/4,1);S.add(s);return s}
+const B={};
+B.hawa=g=>{[[14,6],[12,6],[9,5],[6,4]].forEach(([w,h],i)=>{const y=[3,9,14.5,19][i];box(g,w,h,6,0xe9808a,0,y,0,.8);
+  for(let k=-Math.floor(w/3);k<=Math.floor(w/3);k++)for(let j=0;j<2;j++){box(g,1.1,1.6,.3,0x7a1f3d,k*2.2,y-1+j*1.8,3.1,.6);dome(g,.55,0xfff3d6,k*2.2,y-.2+j*1.8,3.2)}
+  box(g,w+.6,.5,6.6,WH,0,y+h/2,0,.6)});return{r:11,h:25}};
+B.fort=(g,o)=>{const f=new THREE.Group(),c=o.c,H=o.hill||0,Rr=o.R,N=o.N;g.add(f);
+ if(H){cyl(g,Rr+3,Rr+14,H,o.hc||0x8a6a4a,0,H/2,0,18,1);f.position.y=H}
+ for(let i=0;i<N;i++){const a=i/N*6.283,x=Math.cos(a)*Rr,z=Math.sin(a)*Rr,a2=(i+.5)/N*6.283;
+  cyl(f,2,2.3,9,c,x,4.5,z,12,.85);dome(f,2.2,o.dc||c,x,9,z);
+  const L=2*Rr*Math.sin(Math.PI/N)+1;const w=box(f,L,o.wh||6,1.4,c,Math.cos(a2)*Rr,(o.wh||6)/2,Math.sin(a2)*Rr,.9);w.rotation.y=-a2-Math.PI/2;
+  const t=box(f,L,.9,1.9,0x7a5a3a,Math.cos(a2)*Rr,(o.wh||6)+.4,Math.sin(a2)*Rr,.9);t.rotation.y=-a2-Math.PI/2}
+ box(f,10,8,8,o.pc||0xe9c58f,0,4,-2,.7);box(f,7,5,6,o.pc||0xe9c58f,0,10.5,-2,.7);dome(f,3,o.pd||WH,0,13,-2);spire(f,0,16.4,-2);
+ [[-4,-5],[4,-5],[-4,1],[4,1]].forEach(([x,z])=>chhatri(f,x,13,z,WH,.8));
+ box(f,5,6,1.6,0x3a1a10,0,3,Rr+.4,.9);
+ if(o.tower){for(let i=0;i<9;i++)box(f,3.6-i*.2,2.4,3.6-i*.2,0xe8dcc0,Rr*.5,1.2+i*2.4,-Rr*.4,.7);dome(f,1.5,0xe8dcc0,Rr*.5,23,-Rr*.4);spire(f,Rr*.5,25.5,-Rr*.4)}
+ if(o.wall)for(let i=0;i<30;i++){const hh=H*(1-i/30)+5;box(g,6,hh,1.6,c,-Rr-12-i*5,hh/2,Math.sin(i*.4)*12,.9);box(g,6,.8,2,0x7a5a3a,-Rr-12-i*5,hh+.4,Math.sin(i*.4)*12,.9)}
+ if(o.tiger){const t=new THREE.Group();t.position.set(Rr+18,0,6);g.add(t);box(t,3.4,1.5,1.3,0xe07a1f,0,1.6,0);box(t,1.2,1.1,1.1,0xe07a1f,2.1,2,0);for(let i=-1;i<=1;i++)box(t,.2,1.55,1.35,0x151515,i,1.6,0);[[-1.3,-.4],[-1.3,.4],[1.2,-.4],[1.2,.4]].forEach(([x,z])=>box(t,.4,1.1,.4,0xe07a1f,x,.55,z))}
+ return{r:Rr+14,h:H+26,f:Rr+34}};
+B.udaipur=g=>{const c=0xf2e4c4;box(g,34,12,10,c,0,6,0,.6);box(g,22,8,8,c,0,16,0,.6);
+ for(let i=-2;i<=2;i++){cyl(g,1.9,1.9,17,c,i*7.5,8.5,5.5,8,.6);dome(g,2.1,GOLD,i*7.5,17,5.5,.3,.8);spire(g,i*7.5,20,5.5)}
+ for(let i=-4;i<=4;i++)for(let j=0;j<2;j++)box(g,1.2,2,.3,0x6b4a2a,i*3.6,3+j*4.5,5.2,.7);
+ [-8,0,8].forEach(x=>chhatri(g,x,20,0,c,1));for(let j=1;j<5;j++)box(g,34,.6,2+j*2,0xe8d6b0,0,j*.3,5+j*2.2,.8);
+ water(g,38,0,78);return{r:20,h:30,f:30,lake:[0,78,38]}};
+B.lakepal=(g,o)=>{water(g,o.lr,0,0);box(g,18,.8,18,0xcfc3a8,0,.4,0);box(g,16,6,16,o.c,0,3.8,0,.5);box(g,10,4,10,o.c,0,8.8,0,.5);
+ [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(([x,z])=>{cyl(g,1.3,1.3,8,o.c,x,4,z,10,.5);dome(g,1.5,o.c,x,8,z);spire(g,x,10.4,z)});chhatri(g,0,10.8,0,o.c,1.2);
+ for(let i=0;i<6;i++)box(g,1.5,2.2,.3,0x5a3a2a,-5+i*2,3,8.1,.7);return{r:10,h:20,f:o.lr+10,lake:[0,0,o.lr]}};
+B.dargah=g=>{const w=0xfff7e8;box(g,30,.6,30,0xe8d8b8,0,.3,0);box(g,10,7,10,w,0,4,0,.4);dome(g,5.2,w,0,7.4,0,.35);spire(g,0,13.4,0,3);
+ [[-6,-6],[6,-6],[-6,6],[6,6]].forEach(([x,z])=>{cyl(g,1.2,1.2,5,w,x,3,z,10,.4);dome(g,1.4,w,x,5.5,z,.35)});
+ box(g,8,10,3,0xc0583a,0,5,15,.9);box(g,3.5,6,3.2,0x2a1008,0,3,15.1);[-4.5,4.5].forEach(x=>{cyl(g,.9,1.1,13,0xc0583a,x,6.5,15,8,.9);dome(g,1.1,GOLD,x,13,15,.3,.8)});
+ [[-10,12],[10,12],[-12,-4]].forEach(([x,z])=>{cyl(g,.06,.06,6,0x333333,x,3,z,6);box(g,.1,1.2,1.8,0x15803d,x,5.5,z+.9)});
+ [[-9,3],[9,-3]].forEach(([x,z])=>cyl(g,2.2,1.8,2.4,0x2b2b2b,x,1.4,z,16,.4,.7));return{r:15,h:20,f:28}};
+B.brahma=g=>{const w=M(0xf6e3cc,.7);box(g,12,2,16,0xe8d6b0,0,1,0);box(g,8,6,10,0xf6e3cc,0,5,0,.7);mesh(new THREE.ConeGeometry(4.3,9,4),M(0xd8452f,.7),0,12.5,0,g).rotation.y=Math.PI/4;
+ spire(g,0,18,0,2.5);box(g,1,2,1,0xff8a1f,0,8.5,6);water(g,26,40,16);
+ for(let i=0;i<26;i++){const a=i/26*6.283;box(g,2.4,1.1,2.4,i%2?0xfff3d6:0xffd9a0,40+Math.cos(a)*27,.55,16+Math.sin(a)*27)}return{r:10,h:22,f:30,lake:[40,16,26]}};
+B.jaswant=g=>{box(g,24,1,24,WH,0,.5,0,.4);box(g,20,1,20,WH,0,1.5,0,.4);box(g,16,1,16,WH,0,2.5,0,.4);box(g,10,6,10,WH,0,6,0,.35);dome(g,6,WH,0,9,0,.3);spire(g,0,15.4,0,3);
+ [[-5,-5],[5,-5],[-5,5],[5,5]].forEach(([x,z])=>chhatri(g,x,9,z,WH,.8));[-7,7].forEach(x=>chhatri(g,x,3,7,WH,1));return{r:13,h:20,f:20}};
+B.jantar=g=>{const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(18,0);sh.lineTo(0,22);const wd=mesh(new THREE.ExtrudeGeometry(sh,{depth:3,bevelEnabled:false}),M(0xd98a5a,.8),-9,0,-1.5,g);
+ [-1,1].forEach(s=>{const q=mesh(new THREE.CylinderGeometry(10,10,.8,16,1,false,0,Math.PI/2),M(0xf2e4c4,.7),0,0,0,g);q.rotation.set(0,0,Math.PI/2);q.rotation.order='ZYX';q.position.set(s*2.9,5,0);q.rotation.y=0;q.rotation.x=0;q.rotation.z=Math.PI/2;q.rotation.x=Math.PI/2});
+ const b=mesh(new THREE.SphereGeometry(5,18,10,0,6.3,Math.PI/2,Math.PI/2),M(0xd98a5a,.8),14,3.5,-4,g);box(g,.3,3,.3,0x222222,14,5,-4);
+ [[14,6],[-14,8],[16,-12]].forEach(([x,z])=>{cyl(g,2.5,2.5,3,0xe8c9a0,x,1.5,z,12);dome(g,2.5,0xd98a5a,x,3,z)});return{r:14,h:26,f:24}};
+B.baori=g=>{for(let i=0;i<9;i++){const s=30-i*3,h=5.5-i*.5,t=1.5;[[0,s/2],[0,-s/2]].forEach(([x,z])=>box(g,s,h,t,i%2?0xc9a679:0xd9b88a,x,h/2,z,.9));[[s/2,0],[-s/2,0]].forEach(([x,z])=>box(g,t,h,s,i%2?0xc9a679:0xd9b88a,x,h/2,z,.9))}
+ box(g,6,.4,6,0x1b6f74,0,.2,0,.1,.4);box(g,34,1,34,0xb99468,0,.5,0,1).position.y=-.3;[[-17,-17],[17,-17],[-17,17],[17,17]].forEach(([x,z])=>chhatri(g,x,1,z,0xe8c9a0,.8));return{r:18,h:14,f:28}};
+B.dunes=g=>{[[0,0,34],[-38,-24,28],[40,-20,30],[-20,38,22],[34,34,26]].forEach(([x,z,r])=>{const d=mesh(new THREE.SphereGeometry(r,20,12),M(0xe2b36f,1),x,-r*.62,z,g,false);d.scale.y=.9});
+ [[-4,12],[6,16],[12,10]].forEach(([x,z],i)=>{cyl(g,.01,3,4,[0xe8336d,0xff8a1f,0x0f7a6b][i],x,2,z,10,.9);box(g,2,.2,2,0x7a1f3d,x+3,.1,z)});
+ const f=cyl(g,.01,1.2,2.4,0xff9a30,0,1.2,18,8,.5,0);f.material.emissive.set(0xff6a00);return{r:1,h:16,f:34}};
+function buildStall(g,c){box(g,4,1.2,2,0x7a4a2a,0,.6,0,1);const r=box(g,5.2,.15,3.4,c,0,3.4,.2,.8);r.rotation.x=.22;
+ [[-2.3,-1],[2.3,-1],[-2.3,1.2],[2.3,1.2]].forEach(([a,b])=>cyl(g,.07,.07,3.4,0x333333,a,1.7,b,6));
+ for(let k=-1;k<=1;k++)mesh(new THREE.SphereGeometry(.38,8,6),M([0xffa91f,0xe8336d,0x0f7a6b,GOLD][(k+2)%4],.6),k*1.1,1.5,.2,g,false);
+ for(let k=-2;k<=2;k++)mesh(new THREE.SphereGeometry(.14,6,4),M(0xffc233,.4,0,0x884400),k,3,1.7,g,false)}
+
+// ---- data ----
+const P=[
+{k:'hawa',n:'Hawa Mahal',t:'Palace · Jaipur',x:600,z:-180,s:1.8,i:'Built in 1799 by Maharaja Sawai Pratap Singh and designed by Lal Chand Ustad. This five-storey “Palace of Winds” in pink sandstone has 953 small windows (jharokhas) so royal women could watch street life unseen while cool air flowed through.',st:{n:'Ghewar',c:0xff8a1f,t:'sweet stall',i:'Ghewar is a disc-shaped honeycomb sweet made of flour, ghee and sugar syrup, often topped with rabri and dry fruits. It is the signature sweet of Jaipur and is eaten especially during the Teej festival in the monsoon.'}},
+{k:'jantar',n:'Jantar Mantar',t:'Observatory · Jaipur',x:740,z:-40,s:1.5,i:'Built in the 1730s by Maharaja Sawai Jai Singh II, this UNESCO World Heritage observatory has giant stone instruments for tracking time and the stars. The Samrat Yantra sundial is about 27 m tall and can tell local time to within a couple of seconds.',st:{n:'Lac Bangles',c:0xe8336d,t:'craft stall',i:'Jaipur is famous for lac (lakh) bangles made from natural resin and decorated with mirror work and stones. Tripolia Bazaar is the best-known market for them.'}},
+{k:'fort',o:{c:0xd9a066,hill:10,N:10,R:14,pd:WH},n:'Amer Fort',t:'Fort · Jaipur',x:780,z:-400,s:1.8,i:'Begun in 1592 by Raja Man Singh I on a hill near Jaipur and expanded by later rulers. Built of red sandstone and white marble, it holds the Sheesh Mahal, a hall inlaid with mirrors. It is part of the UNESCO Hill Forts of Rajasthan, and visitors once rode elephants up its ramp.',st:{n:'Dal Baati Churma',c:0x0f7a6b,t:'food stall',i:'The classic Rajasthani meal: baked wheat balls (baati) broken and drenched in ghee, served with spicy panchmel dal and sweet crushed churma. It was made to last on long desert journeys.'}},
+{k:'lakepal',o:{c:0xd9a066,lr:26},n:'Jal Mahal',t:'Water Palace · Jaipur',x:640,z:-330,s:1,i:'The Water Palace sits in the middle of Man Sagar Lake in Jaipur. Built in the 18th century, it has five floors, of which four sink underwater when the lake is full. Its sandstone walls and chhatris look best at sunset.',st:{n:'Kulhad Lassi',c:0xffc233,t:'drink stall',i:'Thick, creamy lassi served in a clay kulhad keeps you cool in Rajasthan’s heat. The earthen cup gives a sweet earthy smell and is thrown away after use.'}},
+{k:'baori',n:'Chand Baori',t:'Stepwell · Abhaneri',x:900,z:-140,s:1.3,i:'In Abhaneri village, this stepwell was built around the 8th–9th century by King Chand of the Nikumbha dynasty. It is about 20 m deep with roughly 3,500 narrow steps in dramatic geometric patterns, and it kept the village cool and supplied with water.',st:{n:'Bandhani Safa',c:0xe8336d,t:'craft stall',i:'The safa (turban) is a proud part of Rajasthani dress. Its colour and tying style show region and occasion. Bright bandhani tie-dye cloth is one of the state’s most famous crafts.'}},
+{k:'fort',o:{c:0x8f8068,hill:14,N:8,R:11,tiger:1,hc:0x6e6450},n:'Ranthambore Fort',t:'Fort · Sawai Madhopur',x:940,z:480,s:1.8,i:'A 10th-century hill fort inside Ranthambore National Park, one of the best places in India to see Bengal tigers in the wild. It is also UNESCO listed among the Hill Forts of Rajasthan.',st:{n:'Wooden Crafts',c:0x15803d,t:'craft stall',i:'Visitors to Ranthambore take home hand-painted wooden toys and tiger-themed souvenirs made by local craftspeople.'}},
+{k:'dargah',n:'Ajmer Sharif Dargah',t:'Shrine · Ajmer',x:250,z:40,s:1.4,i:'The shrine of the Sufi saint Khwaja Moinuddin Chishti, visited by people of all faiths. Mughal emperors including Akbar patronised it, and giant cauldrons (degs) cook food for pilgrims. The annual Urs festival draws huge crowds.',st:{n:'Sohan Halwa',c:0xb04a2a,t:'sweet stall',i:'A dense, chewy halwa made from flour, sugar, milk and plenty of ghee, topped with dry fruits. Ajmer is one of its best-known homes, and it keeps well for weeks.'}},
+{k:'brahma',n:'Pushkar & Brahma Temple',t:'Temple · Pushkar',x:130,z:-160,s:1.4,i:'Pushkar Lake has 52 ghats and is one of Hinduism’s most sacred lakes. The Brahma Temple here is one of very few temples dedicated to Lord Brahma in the world. The Pushkar Camel Fair is held every year around Kartik Purnima (October–November).',st:{n:'Malpua',c:0xffc233,t:'sweet stall',i:'Malpua are sweet fried pancakes soaked in sugar syrup and served with thick rabri. Pushkar’s malpua is a pilgrim favourite, especially at festival time.'}},
+{k:'fort',o:{c:0xc7794f,hill:24,N:8,R:12,wh:9,hc:0x9a6a48,pd:0xe9c58f},n:'Mehrangarh Fort',t:'Fort · Jodhpur',x:-380,z:160,s:2,i:'Founded in 1459 by Rao Jodha, this massive fort stands on a 125 m high rock above Jodhpur’s blue-painted old city. Inside are palaces with carved jharokhas and a museum of howdahs, weapons and royal costumes.',st:{n:'Pyaaz Kachori',c:0xff8a1f,t:'food stall',i:'Jodhpur’s flaky fried kachori stuffed with spiced onion, eaten hot with chutney. A morning favourite across Marwar.'}},
+{k:'jaswant',n:'Jaswant Thada',t:'Memorial · Jodhpur',x:-250,z:350,s:1.4,i:'A white marble cenotaph built in 1899 in memory of Maharaja Jaswant Singh II of Marwar. Thin polished marble panels glow softly when sunlight passes through them.',st:{n:'Mawa Kachori',c:0xe8336d,t:'sweet stall',i:'A sweet kachori stuffed with mawa (milk solids) and dry fruits, fried and dipped in sugar syrup. A famous speciality of Jodhpur.'}},
+{k:'fort',o:{c:0xe8b95a,hill:8,N:22,R:17,hc:0xcfa050,pc:0xf2cd7a,dc:0xe8b95a},n:'Jaisalmer Fort',t:'Fort · Jaisalmer',x:-1000,z:260,s:1.7,i:'Built in 1156 by Rawal Jaisal, this “Golden Fort” (Sonar Qila) is made of yellow sandstone that glows gold at sunset. It is a living fort: shops, havelis and families still live inside its walls. UNESCO Hill Fort.',st:{n:'Ker Sangri',c:0x7a1f3d,t:'food stall',i:'A desert dish of dried ker berries and sangri beans cooked with spices and curd. These plants grow wild in the Thar, so people dried them to cook in every season. Eaten with bajra roti.'}},
+{k:'dunes',n:'Sam Sand Dunes',t:'Desert · Thar',x:-1200,z:540,s:1.6,i:'About 40 km from Jaisalmer in the Thar Desert. Camel safaris, folk music, Kalbelia dance and starry camp nights make it one of Rajasthan’s most loved experiences.',st:{n:'Kathputli Puppets',c:0xe8336d,t:'craft stall',i:'Kathputli are traditional string puppets carved from wood and dressed in bright cloth, used to tell folk tales of Rajasthani kings and heroes.'}},
+{k:'fort',o:{c:0x9b4a35,hill:0,N:12,R:16,pc:0xc77a55,dc:0xc77a55},n:'Junagarh Fort',t:'Fort · Bikaner',x:-300,z:-650,s:1.6,i:'Built between 1589 and 1594 under Raja Rai Singh of Bikaner. Unlike most Rajasthan forts it stands on flat ground, not a hill. Inside are palaces such as Anup Mahal with gold-leaf paintings and mirror work.',st:{n:'Bikaneri Bhujia',c:0xffc233,t:'snack stall',i:'A crispy, spicy snack of moth bean and gram flour. Bikaneri Bhujia has a GI tag, and the town is also known for rasgulla and papad.'}},
+{k:'fort',o:{c:0xb8a58a,hill:14,N:14,R:18,tower:1,hc:0x8f8068},n:'Chittorgarh Fort',t:'Fort · Chittorgarh',x:420,z:640,s:2,i:'One of the largest forts in India and a UNESCO site. It has the nine-storey Vijay Stambh (Tower of Victory) built by Rana Kumbha in the 15th century, and stories of Rani Padmini and the proud Mewar rulers.',st:{n:'Churma Ladoo',c:0xff8a1f,t:'sweet stall',i:'Ladoo made from crushed baked wheat, ghee, sugar and dry fruits. It is offered at festivals and weddings across Mewar.'}},
+{k:'fort',o:{c:0xa88f6e,hill:18,N:8,R:10,wall:1,hc:0x8f7a5a},n:'Kumbhalgarh Fort',t:'Fort · Rajsamand',x:150,z:820,s:1.8,i:'Built by Rana Kumbha in the 15th century and the birthplace of Maharana Pratap. Its wall stretches about 36 km, one of the longest in the world, and is nicknamed the Great Wall of India.',st:{n:'Rabri & Kulfi',c:0x0f7a6b,t:'sweet stall',i:'Rabri is milk simmered for hours until thick and creamy. Kulfi is dense frozen milk dessert flavoured with cardamom and pistachio.'}},
+{k:'udaipur',n:'City Palace Udaipur',t:'Palace · Udaipur',x:330,z:1000,s:1.5,i:'Begun in 1553 by Maharana Udai Singh II and expanded for about 400 years by the Mewar rulers on the bank of Lake Pichola. It is a grand complex of palaces, courtyards, balconies and towers in granite and marble.',st:{n:'Miniature Paintings',c:0x7a1f3d,t:'craft stall',i:'Udaipur is known for miniature paintings and Pichwai cloth art, painted with fine brushes and natural colours showing Krishna and festival scenes.'}},
+{k:'lakepal',o:{c:WH,lr:30},n:'Lake Palace',t:'Palace · Lake Pichola',x:100,z:1180,s:1,i:'Also called Jag Niwas, built 1743–1746 by Maharana Jagat Singh II on an island in Lake Pichola. Made of white marble, it is now a luxury hotel and seems to float on the water.',st:{n:'Masala Chai',c:0xb04a2a,t:'drink stall',i:'Rajasthani tea boiled with milk, ginger, cardamom and sugar and served in tiny clay cups. The roadside chai stall is the daily meeting place of every town.'}},
+{k:'jantar',n:'Dilwara Jain Temples',t:'Temples · Mount Abu',x:-280,z:1180,s:1.4,i:'Near Mount Abu, the Dilwara Jain temples date from the 11th–13th centuries and are known for incredibly delicate white marble carving of ceilings and pillars.',st:{n:'Marble Handicrafts',c:0x0f7a6b,t:'craft stall',i:'Rajasthan is famous for marble and inlay work. Makrana marble, used for the Taj Mahal, comes from here.'}}];
+P[P.length-1].k='dilw';
+B.dilw=g=>{const w=0xf6f1e6;box(g,28,2,20,w,0,1,0,.35);for(let i=-5;i<=5;i++)for(let j=-1;j<=1;j+=2)cyl(g,.5,.5,5,w,i*2.4,4.5,j*5,10,.35);box(g,28,1,20,w,0,7.5,0,.35);
+ dome(g,6,w,0,8,0,.3);for(let i=0;i<5;i++){const x=-10+i*5;mesh(new THREE.ConeGeometry(1.5,5,8),M(w,.35),x,10.5,-7,g)}spire(g,0,14.5,0,3);box(g,6,4,.5,0x2a2a2a,0,2,10.2);return{r:16,h:22,f:24}};
+
+// gateway
+(function(){const g=new THREE.Group();g.position.set(0,0,-24);S.add(g);const st=M(0xe9b87a,.7);
+ [-11,11].forEach(x=>{mesh(new THREE.BoxGeometry(4,12,4),st,x,6,0,g);mesh(new THREE.ConeGeometry(2.6,4,4),M(GOLD,.3,.8),x,14,0,g).rotation.y=.785;obs.push({x,z:-24,r:2.6})});
+ mesh(new THREE.TorusGeometry(11,1.3,10,32,Math.PI),st,0,12,0,g);
+ for(let i=0;i<=24;i++){const a=i/24*Math.PI;mesh(new THREE.SphereGeometry(.7,8,6),M(i%2?0xff8a1f:GOLD,.8,0,0x331100),Math.cos(a)*10,12+Math.sin(a)*10,1.3,g,false)}
+ mesh(new THREE.BoxGeometry(28,1.2,4.4),M(0x7a1f3d),0,11.4,0,g);label('ORBYNTIA',0,29,-24,22)})();
+
+// build places
+const items=[],pl=[],byName={};
+P.forEach(p=>{const g=new THREE.Group();g.position.set(p.x,0,p.z);S.add(g);g.lookAt(0,0,0);
+ const res=(B[p.k]||B.fort)(g,p.o||{})||{};g.scale.setScalar(p.s);g.updateMatrixWorld(true);
+ const Rr=(res.r||9)*p.s;obs.push({x:p.x,z:p.z,r:Rr});pl.push({x:p.x,z:p.z,r:Rr+25});
+ if(res.lake){const w=g.localToWorld(V(res.lake[0],0,res.lake[1]));lakes.push({x:w.x,z:w.z,r:res.lake[2]*p.s});pl.push({x:w.x,z:w.z,r:res.lake[2]*p.s+10})}
+ const len=Math.hypot(p.x,p.z),dx=-p.x/len,dz=-p.z/len,off=(res.f||22)*p.s,rx=p.x+dx*off,rz=p.z+dz*off;
+ const ring=new THREE.Mesh(new THREE.RingGeometry(6.5,8,40),new THREE.MeshBasicMaterial({color:GOLD,side:2}));ring.rotation.x=-Math.PI/2;ring.position.set(rx,.12,rz);S.add(ring);
+ const lab=label(p.n.toUpperCase(),p.x,(res.h||22)*p.s,p.z,18);
+ const it={kind:'place',n:p.n,t:p.t,i:p.i,x:rx,z:rz,bx:p.x,bz:p.z,g,lab,ring,rad:9,v:0,p};byName[p.n]=it;items.push(it);
+ if(p.st){const px=-dz,pz=dx,sx=rx+px*22,sz=rz+pz*22,sg=new THREE.Group();sg.position.set(sx,0,sz);S.add(sg);sg.lookAt(0,0,0);buildStall(sg,p.st.c);obs.push({x:sx,z:sz,r:2.8});pl.push({x:sx,z:sz,r:10});
+  const l=label(p.st.n,sx,6.2,sz,9,'#ffd9a0'),tl=Math.hypot(sx,sz);
+  items.push({kind:'stall',n:p.st.n,t:'Famous Rajasthani '+p.st.t,i:p.st.i,x:sx-sx/tl*5,z:sz-sz/tl*5,bx:sx,bz:sz,g:sg,lab:l,rad:6,v:0})}});
+pl.push({x:0,z:40,r:50},{x:0,z:-24,r:20});
+document.getElementById('tot').textContent=items.length;
+// highways
+const rp=n=>{const i=byName[n];return[i.x,i.z]};
+[['O','Ajmer Sharif Dargah'],['Ajmer Sharif Dargah','Pushkar & Brahma Temple'],['Ajmer Sharif Dargah','Hawa Mahal'],['Hawa Mahal','Jantar Mantar'],['Jantar Mantar','Chand Baori'],['Hawa Mahal','Jal Mahal'],['Jal Mahal','Amer Fort'],['Jantar Mantar','Ranthambore Fort'],
+ ['Ajmer Sharif Dargah','Mehrangarh Fort'],['Mehrangarh Fort','Jaswant Thada'],['Mehrangarh Fort','Jaisalmer Fort'],['Jaisalmer Fort','Sam Sand Dunes'],['O','Junagarh Fort'],['Ajmer Sharif Dargah','Chittorgarh Fort'],['Chittorgarh Fort','Kumbhalgarh Fort'],
+ ['Kumbhalgarh Fort','City Palace Udaipur'],['City Palace Udaipur','Lake Palace'],['City Palace Udaipur','Dilwara Jain Temples']].forEach(([a,b])=>{const A=a=='O'?[0,10]:rp(a),Bp=rp(b);road(A[0],A[1],Bp[0],Bp[1])});
+road(0,-10,0,40,9);
+
+// camels
+const camels=[];
+function camel(cx,cz,rad,ph){const g=new THREE.Group(),m=M(0xc99a5f,1);box(g,1,1.1,2.4,0xc99a5f,0,2,0,1);mesh(new THREE.SphereGeometry(.55,10,8),m,0,2.7,-.2,g);
+ box(g,.4,1.6,.4,0xc99a5f,0,3.1,1.3,1).rotation.x=.4;box(g,.5,.45,.9,0xc99a5f,0,3.9,1.75,1);
+ [[-.35,-.9],[.35,-.9],[-.35,.9],[.35,.9]].forEach(([x,z])=>box(g,.25,1.5,.25,0xc99a5f,x,.75,z,1));box(g,1.1,.15,1.2,0xe8336d,0,2.6,.3,.8);S.add(g);camels.push({g,cx,cz,rad,ph})}
+[[-300,300],[-1100,420],[-1050,120],[-420,60],[180,-60],[640,-20],[-300,-560],[950,380]].forEach(([x,z],i)=>{camel(x,z,14+i*2,i);camel(x+8,z+6,20+i,i+3)});
+const balloons=[];for(let i=0;i<9;i++){const g=new THREE.Group();const b=mesh(new THREE.SphereGeometry(10,16,12),M([0xe8336d,0xff8a1f,GOLD,0x0f7a6b][i%4],.6),0,18,0,g,false);b.scale.y=1.25;
+ mesh(new THREE.BoxGeometry(3,2,3),M(0x7a4a2a,1),0,-1,0,g,false);S.add(g);balloons.push({g,a:i*.7,r:120+i*30,h:100+(i%3)*25,cx:600,cz:-150})}
+
+// scatter (instanced)
+const free=(x,z,pad=0)=>!pl.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+pad)&&!roads.some(r=>dseg(x,z,...r)<9+pad)&&!lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+6);
+const D=new THREE.Object3D();
+function inst(geo,mat,n,fn){const m=new THREE.InstancedMesh(geo,mat,n);let k=0,tries=0;while(k<n&&tries++<n*8){const a=rnd()*6.283,d=30+Math.sqrt(rnd())*1520,x=Math.cos(a)*d,z=Math.sin(a)*d;if(!free(x,z))continue;fn(D,x,z,k);D.updateMatrix();m.setMatrixAt(k++,D.matrix)}m.count=k;m.receiveShadow=true;S.add(m);return m}
+inst(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x6b7a3a,roughness:1,flatShading:true}),1600,(o,x,z)=>{const s=.7+rnd()*1.2;o.position.set(x,s*.4,z);o.scale.set(s,s*.6,s);o.rotation.set(0,rnd()*3,0)});
+inst(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xa97a50,roughness:1,flatShading:true}),450,(o,x,z)=>{const s=.7+rnd()*2;o.position.set(x,s*.4,z);o.scale.set(s,s*.8,s);o.rotation.set(rnd()*3,rnd()*3,0);obs.push({x,z,r:s*.9})});
+const kt=[];inst(new THREE.CylinderGeometry(.2,.35,4,6),M(0x6b4a2a,1),420,(o,x,z)=>{o.position.set(x,2,z);o.scale.set(1,1,1);o.rotation.set(0,0,0);kt.push([x,z]);obs.push({x,z,r:.7})});
+{const m=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.2,1),new THREE.MeshStandardMaterial({color:0x5f8a3a,roughness:1,flatShading:true}),kt.length);kt.forEach(([x,z],i)=>{D.position.set(x,4.4,z);D.scale.set(1.4,.7,1.4);D.rotation.set(0,i,0);D.updateMatrix();m.setMatrixAt(i,D.matrix)});m.castShadow=true;S.add(m)}
+function cactus(x,z){const m=M(0x4c8a3a,.9);mesh(new THREE.CylinderGeometry(.35,.4,2.8,8),m,x,1.4,z);mesh(new THREE.CylinderGeometry(.2,.2,1.2,6),m,x+.7,1.9,z).rotation.z=.9;obs.push({x,z,r:.7})}
+function palm(x,z,sc=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(sc);S.add(g);mesh(new THREE.CylinderGeometry(.25,.42,7,8),M(0x7a5230,1),0,3.5,0,g).rotation.z=.07;
+ for(let i=0;i<8;i++){const p=new THREE.Group();p.position.y=7;p.rotation.y=i*.785;g.add(p);mesh(new THREE.BoxGeometry(1,.06,3.6),M(0x2f8f3c,.8),0,0,1.7,p,false).rotation.x=.45}obs.push({x,z,r:.9*sc})}
+for(let i=0;i<70;i++){const a=rnd()*6.283,d=100+rnd()*1400,x=Math.cos(a)*d,z=Math.sin(a)*d;if(free(x,z,10))cactus(x,z)}
+lakes.forEach(l=>{for(let i=0;i<10;i++){const a=i/10*6.283+rnd()*.3;const x=l.x+Math.cos(a)*(l.r+5),z=l.z+Math.sin(a)*(l.r+5);if(!pl.some(p=>p.r<40&&Math.hypot(p.x-x,p.z-z)<p.r))palm(x,z,1.1)}});
+// dhani villages
+for(let v=0,t=0;v<12&&t<400;t++){const a=rnd()*6.283,d=150+rnd()*1300,x=Math.cos(a)*d,z=Math.sin(a)*d;if(!free(x,z,30))continue;v++;pl.push({x,z,r:20});
+ for(let i=0;i<5;i++){const A=i*1.3,hx=x+Math.cos(A)*9,hz=z+Math.sin(A)*9;cyl(S,2.2,2.4,2.4,0xc79a6a,hx,1.2,hz,12,1);mesh(new THREE.ConeGeometry(3,2.4,12),M(0xb08a4a,1),hx,3.5,hz);obs.push({x:hx,z:hz,r:2.6})}}
+// wind turbines near Jaisalmer
+for(let i=0,t=0;i<26&&t<400;t++){const x=-1250+rnd()*500,z=-100+rnd()*450;if(!free(x,z,30))continue;i++;obs.push({x,z,r:1.4});
+ cyl(S,.5,1,38,0xf2f2f2,x,19,z,10,.5,.1);const h=new THREE.Group();h.position.set(x,38,z+1);S.add(h);for(let k=0;k<3;k++){const b=box(h,.5,14,.2,0xffffff,0,0,0,.4);b.position.set(Math.sin(k*2.094)*7,Math.cos(k*2.094)*7,0);b.rotation.z=-k*2.094}turbines.push(h)}
+
+// dust
+const DN=90,dp=new Float32Array(DN*3).fill(-999),dv=[],dl=new Float32Array(DN);let di=0;for(let i=0;i<DN;i++)dv.push(V(0,0,0));
+const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+const dust=new THREE.Points(dg,new THREE.PointsMaterial({size:3.2,map:glow,color:0xe6c08a,transparent:true,opacity:.45,depthWrite:false}));dust.frustumCulled=false;S.add(dust);
+function emit(x,z){const i=di++%DN;dp[i*3]=x;dp[i*3+1]=.5;dp[i*3+2]=z;dv[i].set((Math.random()-.5)*2,.5+Math.random(),(Math.random()-.5)*2);dl[i]=1}
+
+// audio / input
+let AC,osc,og,muted=false;
+function audio(){try{AC=new (window.AudioContext||webkitAudioContext)();osc=AC.createOscillator();og=AC.createGain();const f=AC.createBiquadFilter();f.frequency.value=380;osc.type='sawtooth';osc.connect(f);f.connect(og);og.connect(AC.destination);og.gain.value=0;osc.start()}catch(e){}}
+const keys={},map={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',w:'w',a:'a',s:'s',d:'d',W:'w',A:'a',S:'s',D:'d',Shift:'b'};
+const panel=document.getElementById('panel'),prompt_=document.getElementById('prompt'),list=document.getElementById('list');
+let near=null,open=null,visited=0;
+function openInfo(it){if(!it)return;open=it;if(!it.v){it.v=1;visited++;document.getElementById('vis').textContent=visited;const b=document.querySelector('[data-p="'+it.n+'"]');if(b)b.className='v'}
+ panel.innerHTML='<h2>'+it.n+'</h2><small>'+it.t+'</small><p>'+it.i+'</p>';panel.classList.add('show')}
+function closeInfo(){open=null;panel.classList.remove('show')}
+addEventListener('keydown',e=>{if(map[e.key]){keys[map[e.key]]=1;e.preventDefault()}const k=e.key.toLowerCase();
+ if(k=='r'){car.position.set(0,0,0);heading=0;speed=0}if(k=='m')muted=!muted;if(k=='e'){open?closeInfo():openInfo(near)}});
+addEventListener('keyup',e=>{if(map[e.key])keys[map[e.key]]=0});
+prompt_.onclick=()=>open?closeInfo():openInfo(near);
+document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;['touchstart','mousedown'].forEach(v=>b.addEventListener(v,e=>{keys[k]=1;e.preventDefault()}));['touchend','mouseup','mouseleave'].forEach(v=>b.addEventListener(v,()=>keys[k]=0))});
+items.filter(i=>i.kind=='place').forEach(it=>{const b=document.createElement('button');b.textContent=it.n;b.dataset.p=it.n;b.onclick=()=>{car.position.set(it.x,0,it.z);heading=Math.atan2(it.bx-it.x,it.bz-it.z);speed=0;list.style.display='none'};list.appendChild(b)});
+document.getElementById('plb').onclick=()=>list.style.display=list.style.display=='block'?'none':'block';
+
+// state
+let started=false,t0=0,curve;const btn=document.getElementById('start'),mini=document.getElementById('mini'),mg=mini.getContext('2d'),FLY=5.5;
+btn.disabled=false;btn.textContent='Enter ORBYNTIA';
+btn.onclick=()=>{started=true;t0=performance.now();audio();document.getElementById('intro').classList.add('go');
+ curve=new THREE.CatmullRomCurve3([C.position.clone(),V(0,40,-120),V(0,14,-52),V(0,8,-26),V(0,6.6,-11)]);
+ setTimeout(()=>{['hud','mini','plb'].forEach(i=>document.getElementById(i).classList.add('on'))},FLY*900)};
+const clock=new THREE.Clock(),cp=V(0,40,-80),tmp=V();
+
+function loop(){requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime,age=started?(performance.now()-t0)/1000:0,drive=started&&age>FLY;
+ if(drive){const boost=keys.b?1.8:1,acc=(keys.w?1:0)-(keys.s?.6:0);
+  speed+=acc*36*boost*dt;speed*=Math.pow(.35,dt);if(!acc)speed*=Math.pow(.2,dt);speed=THREE.MathUtils.clamp(speed,-10,40*boost);
+  heading+=((keys.a?1:0)-(keys.d?1:0))*2.2*dt*THREE.MathUtils.clamp(speed/5,-1,1);
+  car.position.x+=Math.sin(heading)*speed*dt;car.position.z+=Math.cos(heading)*speed*dt;
+  for(const o of obs){const dx=car.position.x-o.x;if(dx>40+o.r||dx<-40-o.r)continue;const dz=car.position.z-o.z,d=Math.hypot(dx,dz),m=o.r+1.2;if(d<m){car.position.x=o.x+dx/d*m;car.position.z=o.z+dz/d*m;speed*=.6}}
+  for(const l of lakes)if(Math.hypot(car.position.x-l.x,car.position.z-l.z)<l.r)speed*=Math.pow(.5,dt);
+  const r=Math.hypot(car.position.x,car.position.z);if(r>1600){car.position.x*=1600/r;car.position.z*=1600/r;speed*=.8}
+  wheels.forEach(w=>w.rotation.x+=speed*dt*2.2);if(Math.abs(speed)>5)for(let k=0;k<2;k++)emit(car.position.x-Math.sin(heading)*2,car.position.z-Math.cos(heading)*2);
+  document.getElementById('kmh').textContent=Math.abs(Math.round(speed*3.6));
+  if(og&&AC){og.gain.value=muted?0:.025+Math.abs(speed)*.001;osc.frequency.value=55+Math.abs(speed)*4}}
+ car.rotation.y=heading;car.position.y=Math.sin(T*22)*.02*(1+Math.abs(speed)/10);
+ for(let i=0;i<DN;i++)if(dl[i]>0){dl[i]-=dt*1.1;dp[i*3]+=dv[i].x*dt;dp[i*3+1]+=dv[i].y*dt;dp[i*3+2]+=dv[i].z*dt;if(dl[i]<=0)dp[i*3+1]=-999}dg.attributes.position.needsUpdate=true;
+ sun.position.set(car.position.x+sunDir.x*150,sunDir.y*150,car.position.z+sunDir.z*150);sun.target.position.copy(car.position);
+ camels.forEach(c=>{const a=T*.04*(1+c.ph*.1)+c.ph;c.g.position.set(c.cx+Math.cos(a)*c.rad,0,c.cz+Math.sin(a)*c.rad);c.g.rotation.y=-a;c.g.children[0].position.y=2+Math.sin(T*3+c.ph)*.03});
+ balloons.forEach(b=>{b.a+=dt*.03;b.g.position.set(b.cx+Math.cos(b.a)*b.r,b.h+Math.sin(T+b.r)*3,b.cz+Math.sin(b.a)*b.r)});
+ turbines.forEach((h,i)=>h.rotation.z=T*(.8+i%3*.1));
+ let nn=null;items.forEach(it=>{const d=Math.hypot(it.bx-car.position.x,it.bz-car.position.z),vis=d<950;it.g.visible=vis;it.lab.visible=d<1500;if(it.ring){it.ring.visible=vis;it.ring.rotation.z=T*.5}
+  if(drive&&Math.hypot(it.x-car.position.x,it.z-car.position.z)<it.rad)nn=it});
+ if(nn!==near){near=nn;if(open&&open!==near)closeInfo();if(near){prompt_.style.display='block';prompt_.textContent='ℹ '+near.n+' — press E or tap'}else prompt_.style.display='none'}
+ if(!started){const a=T*.12;C.position.set(Math.sin(a)*95,26+Math.sin(T*.3)*4,Math.cos(a)*95-30);C.lookAt(0,10,-20);cp.copy(C.position)}
+ else if(!drive){const k=Math.min(age/FLY,1),e=k*k*(3-2*k);curve.getPoint(e,tmp);C.position.copy(tmp);C.lookAt(0,THREE.MathUtils.lerp(14,2,e),THREE.MathUtils.lerp(-24,3,e));cp.copy(tmp)}
+ else{const tg=V(car.position.x-Math.sin(heading)*11,6.8+Math.abs(speed)*.04,car.position.z-Math.cos(heading)*11);cp.lerp(tg,1-Math.pow(.02,dt));C.position.copy(cp);C.lookAt(car.position.x+Math.sin(heading)*3,1.6,car.position.z+Math.cos(heading)*3)}
+ const fv=55+(drive?Math.abs(speed)*.3:0);if(Math.abs(C.fov-fv)>.1){C.fov+=(fv-C.fov)*.1;C.updateProjectionMatrix()}
+ if(started){mg.clearRect(0,0,300,300);const sc=140/1650,px=x=>150+x*sc,pz=z=>150+z*sc;
+  mg.strokeStyle='#888';mg.lineWidth=2;roads.forEach(r=>{mg.beginPath();mg.moveTo(px(r[0]),pz(r[1]));mg.lineTo(px(r[2]),pz(r[3]));mg.stroke()});
+  mg.fillStyle='#1b8f94';lakes.forEach(l=>{mg.beginPath();mg.arc(px(l.x),pz(l.z),Math.max(3,l.r*sc),0,7);mg.fill()});
+  items.forEach(it=>{mg.fillStyle=it.kind=='place'?(it.v?'#7fe3a0':'#ffc233'):'#ff7aa8';mg.beginPath();mg.arc(px(it.bx),pz(it.bz),it.kind=='place'?5:3,0,7);mg.fill()});
+  mg.save();mg.translate(px(car.position.x),pz(car.position.z));mg.rotate(-heading+Math.PI);mg.fillStyle='#fff';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(-6,7);mg.fill();mg.restore()}
+ R.render(S,C)}
+loop();
+</script></body></html>
